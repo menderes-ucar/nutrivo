@@ -1,0 +1,11 @@
+{
+  "indexes": [
+    { "collectionGroup": "meals", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "clientId", "order": "ASCENDING" },
+      { "fieldPath": "day", "order": "ASCENDING" } ] },
+    { "collectionGroup": "appointments", "queryScope": "COLLECTION", "fields": [
+      { "fieldPath": "status", "order": "ASCENDING" },
+      { "fieldPath": "start", "order": "ASCENDING" } ] }
+  ],
+  "fieldOverrides": []
+}

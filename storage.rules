@@ -1,0 +1,24 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function owner(id) { return request.auth != null && request.auth.uid == id; }
+    function image() {
+      return request.resource.size < 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+    match /avatars/{id}/{file} {
+      allow read: if request.auth != null;
+      allow write: if owner(id) && image();
+    }
+    match /documents/{id}/{file} {
+      allow read: if owner(id) || request.auth.token.admin == true;
+      allow write: if owner(id) && image();
+    }
+    match /meals/{clientId}/{file} {
+      allow read: if owner(clientId) || (request.auth != null && firestore.get(
+        /databases/(default)/documents/connections/$(request.auth.uid + '_' + clientId)
+      ).data.status == 'active');
+      allow write: if owner(clientId) && image();
+    }
+  }
+}

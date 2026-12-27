@@ -1,0 +1,8 @@
+.dart_tool/
+build/
+lib/l10n/gen/
+functions/node_modules/
+functions/lib/
+*.log
+serviceAccount*.json
+rules-test/node_modules/

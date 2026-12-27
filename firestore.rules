@@ -1,0 +1,180 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function me() { return request.auth.uid; }
+    function isAdmin() { return request.auth != null && request.auth.token.admin == true; }
+    function userDoc() { return get(/databases/$(db)/documents/users/$(me())).data; }
+    function active() { return request.auth != null && userDoc().banned == false; }
+    function changed() { return request.resource.data.diff(resource.data).affectedKeys(); }
+    function connPath(d, c) { return /databases/$(db)/documents/connections/$(d + '_' + c); }
+    function connected(d, c) {
+      return exists(connPath(d, c)) && get(connPath(d, c)).data.status == 'active';
+    }
+    function blocked(a, b) {
+      return exists(/databases/$(db)/documents/users/$(a)/blocked/$(b));
+    }
+
+    match /users/{uid} {
+      allow read: if isAdmin() || (request.auth != null && me() == uid);
+      allow create: if request.auth != null && me() == uid
+        && request.resource.data.role in ['client', 'dietitian']
+        && request.resource.data.banned == false;
+      allow update: if active() && me() == uid && changed()
+        .hasOnly(['name', 'motivation', 'reminders', 'locale', 'utcOffsetMinutes']);
+      match /private/{doc} { allow read, write: if request.auth != null && me() == uid; }
+      match /blocked/{other} { allow read, write: if active() && me() == uid; }
+    }
+
+    match /dietitians/{id} {
+      allow read: if request.auth != null
+        && (resource == null || resource.data.verification == 'approved'
+            || me() == id || isAdmin() || connected(id, me()));
+      allow create: if request.auth != null && me() == id
+        && getAfter(/databases/$(db)/documents/users/$(id)).data.role == 'dietitian'
+        && request.resource.data.verification == 'pending'
+        && request.resource.data.ratingSum == 0
+        && request.resource.data.ratingCount == 0;
+      allow update: if (active() && me() == id
+          && changed().hasOnly(['name', 'title', 'bio', 'city', 'phone', 'showPhone',
+               'education', 'certificates', 'specialties', 'languages',
+               'experienceYears', 'accepting', 'photoUrl', 'documentPath', 'verification'])
+          && (!changed().hasAny(['verification'])
+              || (resource.data.verification == 'rejected'
+                  && request.resource.data.verification == 'pending')))
+        || (isAdmin() && changed().hasOnly(['verification']));
+
+      match /reviews/{clientId} {
+        allow read: if request.auth != null;
+        allow create, update: if active() && me() == clientId
+          && get(connPath(id, clientId)).data.status in ['active', 'ended']
+          && request.resource.data.keys().hasOnly(['stars', 'comment'])
+          && request.resource.data.stars is int
+          && request.resource.data.stars >= 1 && request.resource.data.stars <= 5
+          && request.resource.data.comment.size() <= 1000;
+        allow delete: if isAdmin();
+      }
+
+      match /slots/{slot} {
+        allow create: if active() && me() in [id, request.resource.data.clientId]
+          && connected(id, request.resource.data.clientId);
+        allow delete: if request.auth != null
+          && (me() == id || me() == resource.data.clientId);
+      }
+    }
+
+    match /clients/{id} {
+      allow read: if request.auth != null && (me() == id || connected(me(), id));
+      allow write: if active() && me() == id;
+      match /{sub}/{doc} {
+        allow read: if request.auth != null && (me() == id || connected(me(), id));
+        allow write: if active() && me() == id;
+      }
+    }
+
+    match /connections/{cid} {
+      allow read: if request.auth != null
+        && (resource == null || me() in [resource.data.dietitianId, resource.data.clientId]);
+
+      allow create: if active() && me() == request.resource.data.clientId
+        && cid == request.resource.data.dietitianId + '_' + me()
+        && request.resource.data.status == 'pending'
+        && request.resource.data.keys().hasOnly(['dietitianId', 'clientId',
+             'dietitianName', 'clientName', 'intro', 'status', 'createdAt'])
+        && userDoc().role == 'client'
+        && get(/databases/$(db)/documents/clients/$(me())).data.consent == true
+        && get(/databases/$(db)/documents/dietitians/$(request.resource.data.dietitianId))
+             .data.verification == 'approved'
+        && get(/databases/$(db)/documents/dietitians/$(request.resource.data.dietitianId))
+             .data.accepting == true;
+
+      allow update: if active() && (
+        (me() == resource.data.dietitianId && (
+          (changed().hasOnly(['unreadDietitian']) && request.resource.data.unreadDietitian == 0)
+          || (changed().hasOnly(['status']) && (
+               (resource.data.status == 'pending' && request.resource.data.status == 'active')
+               || (resource.data.status == 'active' && request.resource.data.status == 'ended')))))
+        || (me() == resource.data.clientId && (
+          (changed().hasOnly(['unreadClient']) && request.resource.data.unreadClient == 0)
+          || (changed().hasOnly(['status']) && resource.data.status == 'active'
+              && request.resource.data.status == 'ended')
+          || (resource.data.status == 'ended' && request.resource.data.status == 'pending'
+              && request.resource.data.clientId == resource.data.clientId
+              && request.resource.data.dietitianId == resource.data.dietitianId
+              // A re-request may not smuggle in server-owned fields.
+              && request.resource.data.keys().hasOnly(['dietitianId', 'clientId',
+                   'dietitianName', 'clientName', 'intro', 'status', 'createdAt'])
+              && get(/databases/$(db)/documents/clients/$(me())).data.consent == true
+              && get(/databases/$(db)/documents/dietitians/$(resource.data.dietitianId))
+                   .data.verification == 'approved'))));
+
+      allow delete: if request.auth != null && resource.data.status == 'pending'
+        && me() in [resource.data.dietitianId, resource.data.clientId];
+
+      match /messages/{mid} {
+        function conn() { return get(/databases/$(db)/documents/connections/$(cid)).data; }
+        allow read: if request.auth != null && me() in [conn().dietitianId, conn().clientId];
+        allow create: if active()
+          && me() in [conn().dietitianId, conn().clientId]
+          && conn().status == 'active'
+          && request.resource.data.senderId == me()
+          && request.resource.data.sentAt == request.time
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 4000
+          && !blocked(conn().dietitianId, conn().clientId)
+          && !blocked(conn().clientId, conn().dietitianId);
+      }
+    }
+
+    match /meals/{id} {
+      allow read: if request.auth != null
+        && (resource.data.clientId == me() || connected(me(), resource.data.clientId));
+      allow create: if active() && request.resource.data.clientId == me()
+        && request.resource.data.feedback == ''
+        && request.resource.data.text.size() <= 1000;
+      allow update: if active() && connected(me(), resource.data.clientId)
+        && changed().hasOnly(['feedback']);
+      allow delete: if request.auth != null && resource.data.clientId == me();
+    }
+
+    match /plans/{id} {
+      allow read: if request.auth != null
+        && me() in [resource.data.clientId, resource.data.dietitianId];
+      allow create, update: if active() && userDoc().role == 'dietitian'
+        && request.resource.data.dietitianId == me()
+        && (resource == null || resource.data.dietitianId == me())
+        && (request.resource.data.clientId == ''
+            || connected(me(), request.resource.data.clientId));
+      allow delete: if request.auth != null && resource.data.dietitianId == me();
+    }
+
+    match /appointments/{id} {
+      function slotPath() {
+        return /databases/$(db)/documents/dietitians/$(request.resource.data.dietitianId)/slots/$(request.resource.data.slot);
+      }
+      allow read: if request.auth != null
+        && me() in [resource.data.dietitianId, resource.data.clientId];
+      allow create: if active()
+        && connected(request.resource.data.dietitianId, request.resource.data.clientId)
+        && ((me() == request.resource.data.clientId && request.resource.data.status == 'requested')
+            || (me() == request.resource.data.dietitianId && request.resource.data.status == 'confirmed'))
+        && request.resource.data.start > request.time
+        && !exists(slotPath()) && existsAfter(slotPath())
+        && getAfter(slotPath()).data.clientId == request.resource.data.clientId;
+      allow update: if active() && changed().hasOnly(['status', 'link'])
+        && (me() == resource.data.dietitianId
+            || (me() == resource.data.clientId
+                && changed().hasOnly(['status'])
+                && request.resource.data.status == 'cancelled'));
+    }
+
+    match /reports/{id} {
+      allow create: if active() && request.resource.data.reporterId == me()
+        && request.resource.data.status == 'open'
+        && request.resource.data.details.size() <= 1000
+        && request.resource.data.evidence.size() <= 4000;
+      allow read: if isAdmin();
+      allow update: if isAdmin() && changed().hasOnly(['status']);
+    }
+  }
+}
