@@ -7,37 +7,28 @@ Flutter + Firebase. Tek uygulama, üç taraf: danışman, diyetisyen, admin. 21 
 
 ## Kurulum
 
-```bash
-# 1. Platform klasörlerini üret (lib/ ve pubspec.yaml korunur)
-flutter create --org com.sirketin --project-name nutrivo --platforms android,ios .
-rm test/widget_test.dart   # flutter create'in örnek testi, bu projede derlenmez
+Paket adı: `com.mndrs.nutrivo` · Firebase projesi: `diet-manager-a48d0` · iOS en az 15.0
 
-# 2. Paketler, çeviriler, kontroller
+Komutları sırayla, tek tek çalıştır (eski PowerShell `&&` kabul etmez).
+
+```powershell
 flutter pub get
-flutter gen-l10n
-flutter analyze
-flutter test
-
-dart run flutter_launcher_icons   # uygulama ikonu
-
-# 3. Firebase
-dart pub global activate flutterfire_cli
-flutterfire configure
-cd functions && npm install && cd ..
-firebase deploy --only firestore,storage,functions
+dart run flutter_launcher_icons
+flutterfire configure --project=diet-manager-a48d0 --platforms=android,ios --android-package-name=com.mndrs.nutrivo --ios-bundle-id=com.mndrs.nutrivo
+cd functions
+npm install
+cd ..
+firebase deploy --only "firestore,storage,functions"
 ```
 
 Firebase konsolunda:
 - Authentication → Email/Password açık
 - Firestore konumu **europe-west1 veya eur3** (fonksiyonlar europe-west1'de)
-- Storage ve Cloud Functions için **Blaze** planı gerekir
-- Storage kuralları Firestore'a bakar; ilk deploy'da sorulan izni onayla
+- Storage başlatılmış ve **Blaze** planı açık
+- iOS bildirimleri için APNs anahtarı yüklü
 
-Platform ayarları:
-- Android: `minSdk` en az 23
-- iOS: `Info.plist` içine `NSPhotoLibraryUsageDescription`; Xcode'da Push Notifications ve
-  Background Modes → Remote notifications; Firebase'e APNs anahtarı yükle
-- iOS `Info.plist` → `CFBundleLocalizations`: ar az bg de el en es fr it ja ka kk ko ky pt ru sv tr uk uz zh
+iOS derlemesi macOS + Xcode ve push izni için ücretli Apple Developer hesabı ister.
+Yayına çıkarken Android imzalama anahtarını ayarla (şu an debug anahtarı).
 
 ## Otomatik kontrol (GitHub)
 

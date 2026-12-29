@@ -1,0 +1,67 @@
+{
+  "project_info": {
+    "project_number": "465138555920",
+    "project_id": "diet-manager-a48d0",
+    "storage_bucket": "diet-manager-a48d0.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:465138555920:android:7014113d7dc8a4aefdbe95",
+        "android_client_info": {
+          "package_name": "com.mndrs.diet"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDHVJ767HFWr7UE2yS1bcRacCKOZtQfY4c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:465138555920:android:8818e4b69f0e440ffdbe95",
+        "android_client_info": {
+          "package_name": "com.mndrs.nutrivo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDHVJ767HFWr7UE2yS1bcRacCKOZtQfY4c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:465138555920:android:77e651ef3f91a3f0fdbe95",
+        "android_client_info": {
+          "package_name": "com.sirketin.nutrivo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDHVJ767HFWr7UE2yS1bcRacCKOZtQfY4c"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
